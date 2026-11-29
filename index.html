@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EditAI Studio</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top"><a class="brand" href="#"><span class="mark">✦</span> EDIT<span>AI</span></a><span class="tag">STUDIO · BETA</span></header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow">SEU EDITOR COM INTELIGÊNCIA ARTIFICIAL</div>
+      <h1>Transforme clips em<br><em>momentos épicos.</em></h1>
+      <p>Monte um vídeo vertical com seus melhores lances, cortes e trilha sonora.</p>
+    </section>
+    <section class="panel">
+      <div class="section-head"><div><small>PROJETO 001</small><h2>América-MG · Phonk Edition</h2></div><span class="status"><i></i> RASCUNHO</span></div>
+      <div class="chips"><span>⚽ FUTEBOL</span><span>⚡ PHONK AGRESSIVO</span><span>▣ 9:16</span><span>◷ 30 SEGUNDOS</span></div>
+      <label for="search">1. Encontrar referências no YouTube</label>
+      <div class="search-row"><input id="search" value="América-MG gols dribles comemorações" placeholder="Pesquise vídeos..."><button id="searchBtn" class="secondary">Buscar</button></div>
+      <p class="hint">A busca mostra vídeos e links. Use somente materiais que você tenha autorização para editar.</p>
+      <div id="results" class="results"></div>
+      <div class="divider"></div>
+      <label for="clips">2. Adicionar seus clips de vídeo</label>
+      <div class="drop"><input id="clips" type="file" accept="video/*" multiple><div class="drop-icon">＋</div><strong>Escolha os vídeos do seu dispositivo</strong><span>Até 12 arquivos · MP4, MOV e outros formatos compatíveis</span></div>
+      <div id="clipList" class="file-list"></div>
+      <label for="music">3. Adicionar música phonk</label>
+      <div class="file-pick"><input id="music" type="file" accept="audio/*"><span>Escolha uma faixa própria ou licenciada</span></div>
+      <div id="musicName" class="hint"></div>
+      <div class="divider"></div>
+      <label>4. Estilo de montagem</label>
+      <div class="settings"><div><span>Formato</span><strong>Vertical · 1080 × 1920</strong></div><div><span>Duração</span><strong>30 segundos</strong></div><div><span>Clima</span><strong>Phonk agressivo</strong></div></div>
+      <button id="renderBtn" class="primary">✦ GERAR MEU EDIT</button>
+      <div id="message" class="message" aria-live="polite">Adicione clips e uma música para começar a renderização.</div>
+      <div id="output" class="output"></div>
+    </section>
+    <footer>EDITAI STUDIO · MVP 0.1 · Feito para transformar sua ideia em vídeo.</footer>
+  </main>
+  <script src="app.js"></script>
+</body></html>
