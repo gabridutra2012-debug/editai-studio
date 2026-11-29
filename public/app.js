@@ -1,52 +1,137 @@
-const $ = id => document.getElementById(id);
-let uploaded = { clips: [], audio: null };
-const message = (text, error=false) => { $("message").textContent=text; $("message").style.color=error?"#ff9c9c":"#9aa79f"; };
 
-$("searchBtn").addEventListener("click", async () => {
-  const q=$("search").value.trim(); if(!q) return;
-  $("results").textContent="Buscando vídeos...";
+const $ = id => document.getElementById(id);
+const chat = $("chat");
+let busy = false;
+
+function addBubble(role, text) {
+  const bubble = document.createElement("div");
+  bubble.className = "bubble " + role;
+  const p = document.createElement("p");
+  p.textContent = text;
+  bubble.appendChild(p);
+  chat.appendChild(bubble);
+  chat.scrollTop = chat.scrollHeight;
+  return bubble;
+}
+
+async function sendPrompt(value) {
+  const prompt = value.trim();
+  if (!prompt || busy) return;
+  busy = true;
+  $("prompt").value = "";
+  addBubble("user", prompt);
+  const pending = addBubble("assistant", "Pensando na sua edit...");
+  $("sendBtn").disabled = true;
+  $("chatStatus").textContent = "Consultando a IA...";
+
   try {
-    const r=await fetch(`/api/youtube?q=${encodeURIComponent(q)}`);
-    const data=await r.json();
-    if(!r.ok) throw new Error(data.error);
-    $("results").innerHTML="";
-    data.forEach(item=>{
-      const el=document.createElement("div"); el.className="result";
-      const img=document.createElement("img"); img.src=item.thumbnail||""; img.alt="";
-      const wrap=document.createElement("div"); const a=document.createElement("a");
-      a.href=item.url; a.target="_blank"; a.rel="noopener"; a.textContent=item.title;
-      const small=document.createElement("small"); small.textContent=item.channel+" · abrir no YouTube";
-      wrap.append(a,small); el.append(img,wrap); $("results").append(el);
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: prompt })
     });
-    if(!data.length) $("results").textContent="Nenhum resultado encontrado.";
-  } catch(e) { $("results").textContent=e.message+" (A busca precisa de uma chave da YouTube Data API)."; }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Não foi possível enviar sua mensagem.");
+    pending.querySelector("p").textContent = data.reply;
+    $("chatStatus").textContent = "Resposta recebida.";
+  } catch (error) {
+    pending.querySelector("p").textContent = error.message;
+    $("chatStatus").textContent = "Confira a configuração da IA no servidor.";
+  } finally {
+    busy = false;
+    $("sendBtn").disabled = false;
+    $("prompt").focus();
+    chat.scrollTop = chat.scrollHeight;
+  }
+}
+
+$("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  sendPrompt($("prompt").value);
+});
+
+$("prompt").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    $("chatForm").requestSubmit();
+  }
+});
+
+document.querySelectorAll(".suggestion").forEach(button => {
+  button.addEventListener("click", () => sendPrompt(button.dataset.prompt));
 });
 
 $("clips").addEventListener("change", () => {
-  const files=[...$("clips").files];
-  $("clipList").textContent=files.length ? files.map(f=>`• ${f.name}`).join("\n") : "";
+  const files = [...$("clips").files];
+  $("clipList").textContent = files.length
+    ? files.map(file => "• " + file.name).join("\n")
+    : "";
 });
+
 $("music").addEventListener("change", () => {
-  $("musicName").textContent=$("music").files[0] ? "Faixa selecionada: "+$("music").files[0].name : "";
+  $("musicName").textContent = $("music").files[0]
+    ? "Faixa selecionada: " + $("music").files[0].name
+    : "";
 });
 
 $("renderBtn").addEventListener("click", async () => {
-  const clips=[...$("clips").files], music=$("music").files[0];
-  if(!clips.length) return message("Adicione pelo menos um clip de vídeo.",true);
-  const btn=$("renderBtn"); btn.disabled=true; btn.textContent="ENVIANDO ARQUIVOS...";
-  $("output").innerHTML="";
+  const clips = [...$("clips").files];
+  const music = $("music").files[0];
+
+  if (!clips.length) {
+    $("renderStatus").textContent = "Adicione pelo menos um vídeo.";
+    return;
+  }
+
+  const button = $("renderBtn");
+  button.disabled = true;
+  button.textContent = "ENVIANDO ARQUIVOS...";
+  $("output").textContent = "";
+
   try {
-    const form=new FormData(); clips.forEach(f=>form.append("clips",f)); if(music) form.append("clips",music);
-    const up=await fetch("/api/upload",{method:"POST",body:form}); const uploadedData=await up.json();
-    if(!up.ok) throw new Error(uploadedData.error);
-    btn.textContent="RENDERIZANDO...";
-    message("Montando seu edit. Isso pode levar alguns minutos...");
-    const render=await fetch("/api/render",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      clips:uploadedData.clips.map(f=>f.path), audio:uploadedData.audio?.path||null, duration:30
-    })});
-    const result=await render.json(); if(!render.ok) throw new Error(result.error+(result.details?" — "+result.details:""));
-    $("output").innerHTML=`<video controls playsinline src="${result.url}"></video><a href="${result.url}" download>⬇ Baixar meu edit em MP4</a>`;
-    message("Seu vídeo foi renderizado! Confira o resultado abaixo.");
-  } catch(e) { message(e.message,true); }
-  finally { btn.disabled=false; btn.textContent="✦ GERAR MEU EDIT"; }
+    const form = new FormData();
+    clips.forEach(file => form.append("clips", file));
+    if (music) form.append("clips", music);
+
+    const upload = await fetch("/api/upload", {
+      method: "POST",
+      body: form
+    });
+    const uploaded = await upload.json();
+    if (!upload.ok) throw new Error(uploaded.error || "Falha no envio.");
+
+    button.textContent = "RENDERIZANDO...";
+    $("renderStatus").textContent = "Montando o vídeo. Isso pode levar alguns minutos...";
+
+    const response = await fetch("/api/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clips: uploaded.clips.map(file => file.path),
+        audio: uploaded.audio ? uploaded.audio.path : null,
+        duration: 30
+      })
+    });
+
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Falha na renderização.");
+
+    const video = document.createElement("video");
+    video.controls = true;
+    video.playsInline = true;
+    video.src = result.url;
+
+    const link = document.createElement("a");
+    link.href = result.url;
+    link.download = "editai-video.mp4";
+    link.textContent = "⬇ Baixar vídeo MP4";
+
+    $("output").replaceChildren(video, link);
+    $("renderStatus").textContent = "Vídeo pronto! Confira e baixe abaixo.";
+  } catch (error) {
+    $("renderStatus").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Montar vídeo com meus arquivos";
+  }
 });
